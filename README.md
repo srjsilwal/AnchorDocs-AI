@@ -4,6 +4,8 @@
 
 AnchorDocs brings retrieval-grounded AI, policy guardrails, and observable evaluation into one workflow. Instead of asking a general-purpose model to "read this document," users get answers backed by the source, safety checks around sensitive actions, and a review trail that makes the result easier to verify.
 
+Test the application live: https://anchor-docs-ai.vercel.app/
+
 ## What it is
 
 AnchorDocs is a workspace for working safely with business documents such as contracts, policies, reports, onboarding material, compliance evidence, and internal knowledge bases.
