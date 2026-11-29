@@ -15,9 +15,9 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str
     OPENAI_API_KEY: str | None = None
     HUGGINGFACE_API_KEY: str | None = None
-    # Hosted embeddings keep web instances small and avoid loading a local
-    # PyTorch/SentenceTransformer model on request paths.
-    EMBEDDING_PROVIDER: str = 'huggingface'
+    # Local weights are bundled during the deployment build, avoiding hosted
+    # inference credits and request-time model downloads.
+    EMBEDDING_PROVIDER: str = 'huggingface-local'
 
     # Supabase
     SUPABASE_URL: str

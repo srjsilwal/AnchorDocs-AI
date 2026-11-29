@@ -130,21 +130,19 @@ def test_document_delete_does_not_initialize_the_embedding_vector_store(monkeypa
     }
 
 
-def test_hosted_huggingface_embeddings_use_the_existing_model(monkeypatch):
+def test_local_huggingface_embeddings_use_the_existing_model(monkeypatch):
     created = {}
 
     def fake_embeddings(**kwargs):
         created.update(kwargs)
         return object()
 
-    monkeypatch.setattr(vector_store.settings, "EMBEDDING_PROVIDER", "huggingface")
-    monkeypatch.setattr(vector_store.settings, "HUGGINGFACE_API_KEY", "test-token")
-    monkeypatch.setattr(vector_store, "HuggingFaceEndpointEmbeddings", fake_embeddings)
+    monkeypatch.setattr(vector_store.settings, "EMBEDDING_PROVIDER", "huggingface-local")
+    monkeypatch.setattr(vector_store, "HuggingFaceEmbeddings", fake_embeddings)
     vector_store.get_embeddings_model.cache_clear()
 
     vector_store.get_embeddings_model()
 
     assert created["model"] == "sentence-transformers/all-MiniLM-L6-v2"
-    assert created["task"] == "feature-extraction"
-    assert created["huggingfacehub_api_token"] == "test-token"
+    assert created["model_kwargs"] == {"device": "cpu"}
     vector_store.get_embeddings_model.cache_clear()

@@ -3,9 +3,15 @@ services:
     name: anchordocs-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install uv && uv sync --frozen
+    buildCommand: pip install uv && uv sync --frozen && HF_HOME=/opt/render/project/.cache/huggingface uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
     startCommand: uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: EMBEDDING_PROVIDER
-        value: huggingface
+        value: huggingface-local
+      - key: HF_HOME
+        value: /opt/render/project/.cache/huggingface
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"

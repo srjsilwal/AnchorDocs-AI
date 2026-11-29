@@ -32,17 +32,15 @@ def get_embeddings_model():
     """
     Return the configured embedding provider.
 
-    Hosted Hugging Face inference is the production default: it avoids loading
-    a large local PyTorch model in the API process, which can exhaust a small
-    web instance during an upload or retrieval request. It uses the same MiniLM
-    model as the original local implementation, so existing vectors remain
-    compatible.
+    Local MiniLM is the production default. Its weights are downloaded during
+    the Render build, not while serving a request, so it has no hosted-inference
+    credit requirement and remains compatible with existing vectors.
     """
     provider = settings.EMBEDDING_PROVIDER.lower()
-    if provider == 'huggingface':
+    if provider == 'huggingface-api':
         if not settings.HUGGINGFACE_API_KEY:
             raise ValueError(
-                "HUGGINGFACE_API_KEY is required when EMBEDDING_PROVIDER is 'huggingface'."
+                "HUGGINGFACE_API_KEY is required when EMBEDDING_PROVIDER is 'huggingface-api'."
             )
         return HuggingFaceEndpointEmbeddings(
             model='sentence-transformers/all-MiniLM-L6-v2',
@@ -52,7 +50,7 @@ def get_embeddings_model():
 
     if provider != 'huggingface-local':
         raise ValueError(
-            "EMBEDDING_PROVIDER must be either 'huggingface' or 'huggingface-local'."
+            "EMBEDDING_PROVIDER must be either 'huggingface-local' or 'huggingface-api'."
         )
 
     return HuggingFaceEmbeddings(
