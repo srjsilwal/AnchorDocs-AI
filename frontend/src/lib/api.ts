@@ -2,7 +2,10 @@ const configuredApiBase = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/,
 const API_BASE = configuredApiBase ||
   (process.env.NODE_ENV === "production" ? null : "http://localhost:8000");
 const API_TIMEOUT_MS = 30_000;
-const UPLOAD_TIMEOUT_MS = 120_000;
+// Ingestion stores the source, creates embeddings, writes them to pgvector, and
+// generates a summary before the API responds. On a cold Render instance or for
+// a larger PDF, that work can legitimately exceed two minutes.
+const UPLOAD_TIMEOUT_MS = 300_000;
 
 async function apiFetch(
   url: string,
