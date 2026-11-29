@@ -4,10 +4,10 @@
 
 from functools import lru_cache
 from supabase import create_client, Client
-from langchain_huggingface import HuggingFaceEmbeddings, HuggingFaceEndpointEmbeddings
 from langchain_postgres import PGVector
 from sqlalchemy import Engine, create_engine
 from app.core.config import get_settings
+from app.rag.demo_embeddings import DemoEmbeddings
 
 settings = get_settings()
 
@@ -32,32 +32,14 @@ def get_embeddings_model():
     """
     Return the configured embedding provider.
 
-    Local MiniLM is the production default. Its weights are downloaded during
-    the Render build, not while serving a request, so it has no hosted-inference
-    credit requirement and remains compatible with existing vectors.
+    The demo uses a small deterministic local embedding, which avoids model
+    downloads and paid hosted-inference credits on Render.
     """
     provider = settings.EMBEDDING_PROVIDER.lower()
-    if provider == 'huggingface-api':
-        if not settings.HUGGINGFACE_API_KEY:
-            raise ValueError(
-                "HUGGINGFACE_API_KEY is required when EMBEDDING_PROVIDER is 'huggingface-api'."
-            )
-        return HuggingFaceEndpointEmbeddings(
-            model='sentence-transformers/all-MiniLM-L6-v2',
-            task='feature-extraction',
-            huggingfacehub_api_token=settings.HUGGINGFACE_API_KEY,
-        )
+    if provider == 'demo-local':
+        return DemoEmbeddings()
 
-    if provider != 'huggingface-local':
-        raise ValueError(
-            "EMBEDDING_PROVIDER must be either 'huggingface-local' or 'huggingface-api'."
-        )
-
-    return HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2",
-        # Change to "cuda" if you have an NVIDIA GPU
-        model_kwargs={"device": "cpu"}
-    )
+    raise ValueError("EMBEDDING_PROVIDER must be 'demo-local' for this demo deployment.")
 
 
 @lru_cache

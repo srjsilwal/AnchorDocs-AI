@@ -130,19 +130,11 @@ def test_document_delete_does_not_initialize_the_embedding_vector_store(monkeypa
     }
 
 
-def test_local_huggingface_embeddings_use_the_existing_model(monkeypatch):
-    created = {}
-
-    def fake_embeddings(**kwargs):
-        created.update(kwargs)
-        return object()
-
-    monkeypatch.setattr(vector_store.settings, "EMBEDDING_PROVIDER", "huggingface-local")
-    monkeypatch.setattr(vector_store, "HuggingFaceEmbeddings", fake_embeddings)
+def test_demo_embeddings_are_available_without_a_hosted_inference_service(monkeypatch):
+    monkeypatch.setattr(vector_store.settings, "EMBEDDING_PROVIDER", "demo-local")
     vector_store.get_embeddings_model.cache_clear()
 
-    vector_store.get_embeddings_model()
+    embeddings = vector_store.get_embeddings_model()
 
-    assert created["model"] == "sentence-transformers/all-MiniLM-L6-v2"
-    assert created["model_kwargs"] == {"device": "cpu"}
+    assert len(embeddings.embed_query("termination notice period")) == 384
     vector_store.get_embeddings_model.cache_clear()

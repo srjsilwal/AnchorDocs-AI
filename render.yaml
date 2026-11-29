@@ -3,14 +3,12 @@ services:
     name: anchordocs-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install uv && uv sync --frozen
-    startCommand: uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install uv && uv sync --frozen --no-dev
+    startCommand: uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: EMBEDDING_PROVIDER
-        value: huggingface-api
-      - key: HUGGINGFACE_API_KEY
-        sync: false
+        value: demo-local
       - key: OMP_NUM_THREADS
         value: "1"
       - key: TOKENIZERS_PARALLELISM

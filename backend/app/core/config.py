@@ -14,10 +14,9 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str
     GROQ_API_KEY: str
     OPENAI_API_KEY: str | None = None
-    HUGGINGFACE_API_KEY: str | None = None
-    # Local weights are bundled during the deployment build, avoiding hosted
-    # inference credits and request-time model downloads.
-    EMBEDDING_PROVIDER: str = 'huggingface-local'
+    # Dependency-free embeddings keep the demo within Render's entry-level
+    # memory and avoid paid inference-provider credits.
+    EMBEDDING_PROVIDER: str = 'demo-local'
 
     # Supabase
     SUPABASE_URL: str
