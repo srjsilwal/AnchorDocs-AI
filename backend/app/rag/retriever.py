@@ -6,7 +6,13 @@
 # retrieve_vectorless_summaries(workspace_id): fetch all document-level summaries for that workspace directly from postgres-ideal when a user asks, "what documents are in my workspace" or "give me an overview of the architecture spec" without relying on fragile vector similarity
 
 
-from app.rag.vector_store import get_supabase_client, get_vector_store
+from sqlalchemy import text
+
+from app.rag.vector_store import (
+    get_supabase_client,
+    get_vector_database_engine,
+    get_vector_store,
+)
 
 
 def _active_document_ids(workspace_id: str) -> list[str]:
@@ -85,8 +91,6 @@ def delete_workspace_document(doc_id: str, workspace_id: str) -> bool:
     """Deletes a document from supabase storage, pgvector chunks, and doc_summarizes"""
 
     supabase = get_supabase_client()
-    vector_store = get_vector_store()
-
     # lookup storage path from doc_summarizes
     res = (
         supabase.table('doc_summaries')
@@ -101,21 +105,29 @@ def delete_workspace_document(doc_id: str, workspace_id: str) -> bool:
 
     storage_path = res.data[0]['storage_path']
 
-    # delete raw file from supabase storage
+    # This maintenance query deliberately avoids get_vector_store(): constructing
+    # PGVector loads the embedding model, which is unnecessary for a DELETE and
+    # can make a small production instance return a gateway timeout.
+    with get_vector_database_engine().begin() as connection:
+        connection.execute(
+            text(
+                """
+                DELETE FROM langchain_pg_embedding
+                WHERE cmetadata ->> 'doc_id' = :doc_id
+                  AND cmetadata ->> 'workspace_id' = :workspace_id
+                """
+            ),
+            {'doc_id': doc_id, 'workspace_id': workspace_id},
+        )
+
+    # Removing this row also makes any orphaned vector row ineligible for
+    # retrieval, because retrieval filters by active document ids.
+    supabase.table('doc_summaries').delete().eq('doc_id', doc_id).eq(
+        'workspace_id', workspace_id
+    ).execute()
+
+    # Remove the raw object last so a database failure leaves the document
+    # intact and retriable instead of creating hidden vector state.
     supabase.storage.from_('documents').remove([storage_path])
 
-    # deletes all chunks matching doc_id from pgvector
-    # (each chunk id as formatted as `{doc_id}:p{page}:c{idx}`)
-    with vector_store._make_sync_session() as session:
-        session.execute(
-            vector_store.EmbeddingStore.__table__.delete().where(
-                vector_store.EmbeddingStore.cmetadata['doc_id'].astext == doc_id
-            )
-        )
-        session.commit()
-
-        # delete summary metadata row
-
-        supabase.table('doc_summaries').delete().eq('doc_id', doc_id).eq('workspace_id', workspace_id).execute()
-
-        return True
+    return True

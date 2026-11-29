@@ -4,14 +4,21 @@
 
 from functools import lru_cache
 from supabase import create_client, Client
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings, HuggingFaceEndpointEmbeddings
 from langchain_postgres import PGVector
+from sqlalchemy import Engine, create_engine
 from app.core.config import get_settings
 
 settings = get_settings()
 
 COLLECTION_NAME = 'anchordocs_chunks'
+
+
+def _database_url() -> str:
+    db_url = settings.SUPABASE_DB_URL
+    if db_url.startswith('postgresql://'):
+        return db_url.replace('postgresql://', 'postgresql+psycopg://', 1)
+    return db_url
 
 @lru_cache
 def get_supabase_client() -> Client:
@@ -23,13 +30,47 @@ def get_supabase_client() -> Client:
 @lru_cache
 def get_embeddings_model():
     """
-    Local embeddings via HuggingFace. 
-    No API key needed, no cloud API version issues, completely free.
+    Return the configured embedding provider.
+
+    Hosted Hugging Face inference is the production default: it avoids loading
+    a large local PyTorch model in the API process, which can exhaust a small
+    web instance during an upload or retrieval request. It uses the same MiniLM
+    model as the original local implementation, so existing vectors remain
+    compatible.
     """
+    provider = settings.EMBEDDING_PROVIDER.lower()
+    if provider == 'huggingface':
+        if not settings.HUGGINGFACE_API_KEY:
+            raise ValueError(
+                "HUGGINGFACE_API_KEY is required when EMBEDDING_PROVIDER is 'huggingface'."
+            )
+        return HuggingFaceEndpointEmbeddings(
+            model='sentence-transformers/all-MiniLM-L6-v2',
+            task='feature-extraction',
+            huggingfacehub_api_token=settings.HUGGINGFACE_API_KEY,
+        )
+
+    if provider != 'huggingface-local':
+        raise ValueError(
+            "EMBEDDING_PROVIDER must be either 'huggingface' or 'huggingface-local'."
+        )
+
     return HuggingFaceEmbeddings(
         model_name="sentence-transformers/all-MiniLM-L6-v2",
         # Change to "cuda" if you have an NVIDIA GPU
         model_kwargs={"device": "cpu"}
+    )
+
+
+@lru_cache
+def get_vector_database_engine() -> Engine:
+    """Database engine for vector maintenance that does not load embeddings."""
+    return create_engine(
+        _database_url(),
+        pool_pre_ping=True,
+        pool_size=2,
+        max_overflow=0,
+        connect_args={'connect_timeout': 10},
     )
 
 @lru_cache
@@ -39,15 +80,9 @@ def get_vector_store() -> PGVector:
     Automatically creates the vector collection table on first run
     """
 
-    db_url = settings.SUPABASE_DB_URL
-    
-    if db_url.startswith('postgresql://'):
-        db_url = db_url.replace('postgresql://', 'postgresql+psycopg://', 1)
-
-    
     return PGVector(
         collection_name=COLLECTION_NAME,
         embeddings=get_embeddings_model(),
         use_jsonb=True,
-        connection=db_url,
+        connection=_database_url(),
     )
