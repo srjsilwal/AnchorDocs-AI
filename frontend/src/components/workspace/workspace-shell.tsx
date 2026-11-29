@@ -45,6 +45,8 @@ export default function WorkspaceShell() {
     selectThread,
     send,
     retryLast,
+    stopResponse,
+    deleteThread,
   } = useThreadStore(workspaceId);
 
   const turns = useMemo(() => activeThread?.turns ?? [], [activeThread]);
@@ -87,6 +89,14 @@ export default function WorkspaceShell() {
       setInput("");
     },
     [selectThread],
+  );
+
+  const handleDeleteThread = useCallback(
+    (threadId: string) => {
+      deleteThread(threadId);
+      setPanel(null);
+    },
+    [deleteThread],
   );
 
   const handleWorkspaceChange = useCallback((nextWorkspaceId: string) => {
@@ -167,6 +177,7 @@ export default function WorkspaceShell() {
         activeThreadId={activeThreadId}
         onSelectThread={handleSelectThread}
         onNewThread={handleNewThread}
+        onDeleteThread={handleDeleteThread}
         documents={documents}
         documentsLoading={documentsLoading}
         uploading={uploading}
@@ -218,6 +229,7 @@ export default function WorkspaceShell() {
             uploading={uploading}
             onChange={setInput}
             onSubmit={() => void submitQuery(input)}
+            onStop={stopResponse}
             onUploadFile={handleUpload}
           />
         </div>

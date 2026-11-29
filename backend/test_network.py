@@ -1,7 +1,7 @@
 import socket
 
 # Or your pooler host: aws-0-...pooler.supabase.com
-host = "db.vzhjjfaiehtqsqxocapz.supabase.co"
+host = "aws-1-ap-northeast-2.pooler.supabase.com"
 try:
     ip = socket.gethostbyname(host)
     print(f"✅ Success! Resolved {host} to IP: {ip}")

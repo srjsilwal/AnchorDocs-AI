@@ -16,6 +16,7 @@ interface WorkspaceSidebarProps {
   activeThreadId: string | null;
   onSelectThread: (threadId: string) => void;
   onNewThread: () => void;
+  onDeleteThread: (threadId: string) => void;
   documents: WorkspaceDoc[];
   documentsLoading: boolean;
   uploading: boolean;
@@ -40,6 +41,7 @@ export function WorkspaceSidebar({
   activeThreadId,
   onSelectThread,
   onNewThread,
+  onDeleteThread,
   documents,
   documentsLoading,
   uploading,
@@ -71,6 +73,12 @@ export function WorkspaceSidebar({
     if (!confirmed) return;
     setDocumentError(null);
     await onDeleteDocument(document.doc_id);
+  };
+
+  const handleDeleteThread = (thread: Thread) => {
+    if (window.confirm(`Delete the chat "${thread.title}"?`)) {
+      onDeleteThread(thread.id);
+    }
   };
 
   const conversations = threads.filter((thread) => thread.turns.length > 0);
@@ -134,15 +142,24 @@ export function WorkspaceSidebar({
             {conversations.map((thread) => {
               const isActive = thread.id === activeThreadId;
               return (
-                <li key={thread.id}>
+                <li key={thread.id} className="group flex items-center">
                   <button
                     type="button"
                     onClick={() => onSelectThread(thread.id)}
                     aria-current={isActive ? "page" : undefined}
                     title={thread.title}
-                    className={cn(rowClass, isActive ? rowActiveClass : rowIdleClass)}
+                    className={cn(rowClass, isActive ? rowActiveClass : rowIdleClass, "min-w-0 flex-1")}
                   >
                     <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete chat ${thread.title}`}
+                    title="Delete chat"
+                    onClick={() => handleDeleteThread(thread)}
+                    className="grid size-[30px] shrink-0 place-items-center rounded-[6px] text-muted opacity-0 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-danger group-hover:opacity-100"
+                  >
+                    <Trash2 className="size-[14px]" strokeWidth={1.8} aria-hidden="true" />
                   </button>
                 </li>
               );

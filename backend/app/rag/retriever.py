@@ -9,6 +9,23 @@
 from app.rag.vector_store import get_supabase_client, get_vector_store
 
 
+def _active_document_ids(workspace_id: str) -> list[str]:
+    """Return only documents that still exist in the workspace metadata table.
+
+    Vector rows can outlive a failed or interrupted delete operation. Restricting
+    retrieval to the active document ids prevents those orphaned rows from ever
+    being used as answer context.
+    """
+    response = (
+        get_supabase_client()
+        .table('doc_summaries')
+        .select('doc_id')
+        .eq('workspace_id', workspace_id)
+        .execute()
+    )
+    return [document['doc_id'] for document in (response.data or [])]
+
+
 def retrieve_vector_chunks(
         query: str,
         workspace_id: str,
@@ -18,12 +35,21 @@ def retrieve_vector_chunks(
     Retrieve top-k semantically similar chunks strictly scoped to 'workspace_id'
     """
 
+    active_doc_ids = _active_document_ids(workspace_id)
+    if not active_doc_ids:
+        return []
+
     vector_store = get_vector_store()
 
     results = vector_store.similarity_search_with_score(
         query=query,
         k=k,
-        filter={'workspace_id': workspace_id}
+        filter={
+            '$and': [
+                {'workspace_id': workspace_id},
+                {'doc_id': {'$in': active_doc_ids}},
+            ],
+        },
     )
     formatted_chunks = []
     for doc, distance_score in results:
@@ -38,7 +64,7 @@ def retrieve_vector_chunks(
             }
         )
 
-        return formatted_chunks
+    return formatted_chunks
 
 
 def retrieve_vectorless_summaries(workspace_id: str) -> list[dict]:

@@ -6,6 +6,10 @@ const API_TIMEOUT_MS = 30_000;
 // generates a summary before the API responds. On a cold Render instance or for
 // a larger PDF, that work can legitimately exceed two minutes.
 const UPLOAD_TIMEOUT_MS = 300_000;
+// Deletion has to initialize the vector store on a cold backend process. That
+// initialization loads the embedding model before the database rows can be
+// removed, so it can take longer than a normal API request.
+const DOCUMENT_MUTATION_TIMEOUT_MS = 300_000;
 
 async function apiFetch(
   url: string,
@@ -119,7 +123,7 @@ export async function deleteDocument(workspaceId: string, docId: string) {
   const res = await apiFetch(`${API_BASE}/api/v1/documents/${docId}`, {
     method: "DELETE",
     headers: { "X-Workspace-Id": workspaceId },
-  });
+  }, DOCUMENT_MUTATION_TIMEOUT_MS);
 
   const data = await res.json();
   if (!res.ok) {
@@ -140,6 +144,7 @@ export async function sendChatMessage(
   workspaceId: string,
   threadId: string,
   query: string,
+  signal?: AbortSignal,
 ): Promise<ChatApiResponse> {
   const res = await fetch(`${API_BASE}/api/v1/chat`, {
     method: "POST",
@@ -148,6 +153,7 @@ export async function sendChatMessage(
       "X-Workspace-Id": workspaceId,
     },
     body: JSON.stringify({ query, thread_id: threadId }),
+    signal,
   });
 
   const data = await res.json();

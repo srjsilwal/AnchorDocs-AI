@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, LoaderCircle, Paperclip } from "lucide-react";
+import { ArrowUp, LoaderCircle, Paperclip, Square } from "lucide-react";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { ACCEPTED_FILE_TYPES } from "@/lib/workspace-config";
 
@@ -10,6 +10,7 @@ interface ChatComposerProps {
   uploading: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  onStop: () => void;
   onUploadFile: (file: File) => void;
 }
 
@@ -19,6 +20,7 @@ export function ChatComposer({
   uploading,
   onChange,
   onSubmit,
+  onStop,
   onUploadFile,
 }: ChatComposerProps) {
   const handleFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
@@ -71,13 +73,14 @@ export function ChatComposer({
           />
 
           <button
-            type="submit"
-            aria-label="Send question"
-            disabled={loading || !value.trim()}
+            type={loading ? "button" : "submit"}
+            aria-label={loading ? "Stop response" : "Send question"}
+            onClick={loading ? onStop : undefined}
+            disabled={!loading && !value.trim()}
             className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-ink text-white transition-colors hover:bg-black disabled:opacity-40"
           >
             {loading ? (
-              <LoaderCircle className="size-[19px] animate-spin" aria-hidden="true" />
+              <Square className="size-[16px] fill-current" aria-hidden="true" />
             ) : (
               <ArrowUp className="size-[19px]" strokeWidth={2} aria-hidden="true" />
             )}

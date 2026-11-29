@@ -17,10 +17,16 @@ export function useThreadStore(workspaceId: string) {
   const [sending, setSending] = useState(false);
 
   const threadsRef = useRef<Thread[] | null>(null);
-  threadsRef.current = threads;
+  const requestControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    threadsRef.current = threads;
+  }, [threads]);
 
   useEffect(() => {
     const stored = loadThreads();
+    // Browser-only local-storage hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setThreads(stored);
     setActiveThreadId(stored[0]?.id ?? null);
   }, []);
@@ -47,6 +53,7 @@ export function useThreadStore(workspaceId: string) {
     if (threads === null || activeThread) return;
     const existing = threads.find((thread) => thread.workspaceId === workspaceId);
     if (existing) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveThreadId(existing.id);
       return;
     }
@@ -87,11 +94,22 @@ export function useThreadStore(workspaceId: string) {
     setActiveThreadId(threadId);
   }, []);
 
+  const stopResponse = useCallback(() => {
+    requestControllerRef.current?.abort();
+  }, []);
+
   const requestAnswer = useCallback(
     async (threadId: string, query: string) => {
+      const controller = new AbortController();
+      requestControllerRef.current = controller;
       setSending(true);
       try {
-        const response = await sendChatMessage(workspaceId, threadId, query);
+        const response = await sendChatMessage(
+          workspaceId,
+          threadId,
+          query,
+          controller.signal,
+        );
         updateThread(threadId, (thread) => ({
           ...thread,
           turns: [
@@ -107,6 +125,11 @@ export function useThreadStore(workspaceId: string) {
         }));
         return true;
       } catch (error) {
+        const message = controller.signal.aborted
+          ? "Response stopped."
+          : error instanceof Error
+            ? error.message
+            : "The request could not be completed.";
         updateThread(threadId, (thread) => ({
           ...thread,
           turns: [
@@ -114,17 +137,17 @@ export function useThreadStore(workspaceId: string) {
             {
               id: createTurnId(),
               role: "error",
-              text:
-                error instanceof Error
-                  ? error.message
-                  : "The request could not be completed.",
+              text: message,
             },
           ],
           updatedAt: Date.now(),
         }));
         return false;
       } finally {
-        setSending(false);
+        if (requestControllerRef.current === controller) {
+          requestControllerRef.current = null;
+          setSending(false);
+        }
       }
     },
     [updateThread, workspaceId],
@@ -182,6 +205,25 @@ export function useThreadStore(workspaceId: string) {
     await requestAnswer(thread.id, lastUserTurn.text);
   }, [activeThreadId, requestAnswer, sending, updateThread]);
 
+  const deleteThread = useCallback(
+    (threadId: string) => {
+      const current = threadsRef.current ?? [];
+      const thread = current.find((candidate) => candidate.id === threadId);
+      if (!thread) return;
+
+      if (threadId === activeThreadId) stopResponse();
+
+      const remaining = current.filter((candidate) => candidate.id !== threadId);
+      const nextThread = remaining
+        .filter((candidate) => candidate.workspaceId === workspaceId)
+        .sort((left, right) => right.updatedAt - left.updatedAt)[0];
+
+      setThreads(remaining);
+      setActiveThreadId(nextThread?.id ?? null);
+    },
+    [activeThreadId, stopResponse, workspaceId],
+  );
+
   return {
     hydrated: threads !== null,
     threads: visibleThreads,
@@ -192,5 +234,7 @@ export function useThreadStore(workspaceId: string) {
     selectThread,
     send,
     retryLast,
+    stopResponse,
+    deleteThread,
   };
 }
